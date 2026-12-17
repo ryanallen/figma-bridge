@@ -5,7 +5,7 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:18px;background:#faf9f4;color:#18191a;font:13px/1.45 Inter,system-ui,sans-serif;letter-spacing:-.015em}
-header,.row,form{display:flex;align-items:center;gap:9px}
+header,.row,#pairing{display:flex;align-items:center;gap:9px}
 header{font-size:18px;font-weight:700;letter-spacing:-.055em}
 .row{margin:16px 0 8px;font-weight:600}
 #dot{width:8px;height:8px;border-radius:50%;background:#828486}
@@ -19,7 +19,7 @@ input{flex:1;min-width:0}
 button{background:#192ff3;border-color:#192ff3;color:white;font-weight:600;cursor:pointer;padding-inline:16px}
 button:hover{background:#091dce}
 :focus-visible{outline:2px solid #192ff3;outline-offset:2px}
-form{margin:12px 0 0}
+#pairing{margin:12px 0 0}
 [hidden]{display:none}
 #file{margin:8px 0 12px;overflow-wrap:anywhere;font-size:14px;font-weight:550;max-height:60px;overflow:auto}
 </style>
@@ -29,10 +29,10 @@ form{margin:12px 0 0}
   <div class="row" role="status"><span id="dot"></span><span id="status">Checking connection&hellip;</span></div>
   <div id="setup">
     <p id="pairing-help">Run <code>npm run pair</code> in the bridge folder. Paste the private token here.</p>
-    <form id="pairing">
+    <div id="pairing">
       <input id="token" aria-label="Pairing token" placeholder="Pairing token" type="password" autocomplete="off" required pattern="[a-f0-9]{64}" aria-describedby="pairing-help">
-      <button type="submit">Pair</button>
-    </form>
+      <button type="button" id="pair">Pair</button>
+    </div>
   </div>
   <div id="connected" hidden>
     <div id="file"></div>
@@ -90,10 +90,20 @@ form{margin:12px 0 0}
       };
     }
 
-    document.getElementById('pairing').addEventListener('submit', event => {
-      event.preventDefault();
-      token = document.getElementById('token').value.trim();
+    const input = document.getElementById('token');
+    function pair() {
+      input.value = input.value.trim();
+      if (!input.checkValidity()) {
+        setStatus('Paste the full 64-character token.', 'error');
+        input.focus();
+        return;
+      }
+      token = input.value;
       connect();
+    }
+    document.getElementById('pair').addEventListener('click', pair);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') pair();
     });
     window.onmessage = event => {
       if (event.source !== parent) return;
