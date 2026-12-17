@@ -1,0 +1,13 @@
+{
+  "name": "Figma Bridge",
+  "id": "figma-bridge",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma", "figjam"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["*"],
+    "reasoning": "Connects to the local Figma Bridge service and loads images from source sites during web imports."
+  }
+}

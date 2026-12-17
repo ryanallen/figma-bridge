@@ -1,0 +1,50 @@
+{
+  "name": "figma-bridge",
+  "version": "1.0.0",
+  "description": "Connect coding agents to Figma and FigJam through a local plugin and MCP server",
+  "type": "module",
+  "bin": {
+    "figma-bridge": "src/core/index.js",
+    "figma-bridge-mcp": "src/mcp/server.js"
+  },
+  "scripts": {
+    "start": "node src/core/index.js connect",
+    "mcp": "node src/mcp/server.js",
+    "test": "node --test test/*.test.mjs",
+    "test:package": "node scripts/test-package.mjs",
+    "prepublishOnly": "npm test && npm run test:package",
+    "pair": "node src/core/index.js pair-token",
+    "status": "node src/core/index.js status"
+  },
+  "keywords": [
+    "figma",
+    "claude",
+    "claude-code",
+    "design-system",
+    "automation",
+    "cli"
+  ],
+  "author": "Ryan Allen",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "commander": "^12.1.0",
+    "fzstd": "0.1.1",
+    "kiwi-schema": "0.5.0",
+    "ws": "^8.21.0",
+    "zod": "^4.6.7"
+  },
+  "files": [
+    "src/**/*.js",
+    "plugin/code.js",
+    "plugin/ui.html",
+    "plugin/manifest.json",
+    "scripts/setup.sh",
+    "scripts/register-codex.mjs",
+    "scripts/install-launchagent.sh"
+  ],
+  "private": true
+}

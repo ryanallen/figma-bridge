@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#faf9f4;color:#18191a;font:13px/1.45 Inter,system-ui,sans-serif;letter-spacing:-.015em}
+header,.row,form{display:flex;align-items:center;gap:9px}
+header{font-size:18px;font-weight:700;letter-spacing:-.055em}
+.row{margin:16px 0 8px;font-weight:600}
+#dot{width:8px;height:8px;border-radius:50%;background:#828486}
+#dot.connected{background:#11794c}
+#dot.connecting{background:#192ff3}
+#dot.error{background:#b52f19}
+p{margin:0;color:#535456;font-size:12px}
+code{color:#18191a;font-size:12px}
+input,button{border:1px solid #c8c8c4;font:inherit;padding:9px 10px;border-radius:8px}
+input{flex:1;min-width:0}
+button{background:#192ff3;border-color:#192ff3;color:white;font-weight:600;cursor:pointer;padding-inline:16px}
+button:hover{background:#091dce}
+:focus-visible{outline:2px solid #192ff3;outline-offset:2px}
+form{margin:12px 0 0}
+[hidden]{display:none}
+#file{margin:8px 0 12px;overflow-wrap:anywhere;font-size:14px;font-weight:550;max-height:60px;overflow:auto}
+</style>
+</head>
+<body>
+  <header><svg width="30" height="30" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="60" fill="#192ff3"/><path d="M47 193V107C47 76 84 62 103 87L160 157Q166 161 166 152V99H154Q147 99 151 91L176 62Q181 57 186 62L210 91Q214 99 206 99H195V163C195 193 158 205 139 181L85 110Q77 102 77 115V193Z" fill="#fffbed"/></svg>Figma Bridge</header>
+  <div class="row" role="status"><span id="dot"></span><span id="status">Checking connection&hellip;</span></div>
+  <div id="setup">
+    <p id="pairing-help">Run <code>npm run pair</code> in the bridge folder. Paste the private token here.</p>
+    <form id="pairing">
+      <input id="token" aria-label="Pairing token" placeholder="Pairing token" type="password" autocomplete="off" required pattern="[a-f0-9]{64}" aria-describedby="pairing-help">
+      <button type="submit">Pair</button>
+    </form>
+  </div>
+  <div id="connected" hidden>
+    <div id="file"></div>
+    <p>Keep this window open while your agent works. Close it to disconnect this file.</p>
+  </div>
+
+  <script>
+    let ws, token = '', reconnectTimer, keepaliveTimer, lastPong;
+    const post = message => parent.postMessage({ pluginMessage: message }, '*');
+    const setStatus = (text, state) => {
+      document.getElementById('status').textContent = text;
+      document.getElementById('setup').hidden = state === 'connected';
+      document.getElementById('connected').hidden = state !== 'connected';
+      document.getElementById('dot').className = 'dot ' + state;
+    };
+
+    function connect() {
+      clearTimeout(reconnectTimer);
+      clearInterval(keepaliveTimer);
+      if (ws) { ws.onclose = null; ws.onerror = null; ws.close(); }
+      ws = null;
+      if (!/^[a-f0-9]{64}$/.test(token)) { setStatus('Pair with this computer', ''); return; }
+      if (document.getElementById('dot').className !== 'dot error') setStatus('Connecting…', 'connecting');
+      const connection = ws = new WebSocket('ws://127.0.0.1:3457/plugin', ['figma-bridge', token]);
+      connection.onopen = () => {
+        if (connection !== ws) return;
+        setStatus('Connected', 'connected');
+        document.getElementById('token').value = '';
+        post({ type: 'pairing:save', token });
+        post({ type: 'connected' });
+        connection.send(JSON.stringify({ type: 'hello', name: 'figma-bridge', version: '1.0.0' }));
+        lastPong = Date.now();
+        keepaliveTimer = setInterval(() => {
+          if (Date.now() - lastPong > 10000) { connection.close(); return; }
+          if (connection.readyState === WebSocket.OPEN) connection.send(JSON.stringify({ type: 'ping' }));
+        }, 3000);
+      };
+      connection.onmessage = event => {
+        if (connection !== ws) return;
+        try {
+          const message = JSON.parse(event.data);
+          if (message.action === 'eval') post({ type: 'eval', id: message.id, code: message.code });
+          if (message.action === 'ping') connection.send(JSON.stringify({ type: 'pong', id: message.id }));
+          if (message.type === 'pong') lastPong = Date.now();
+        } catch { setStatus('Unexpected bridge response', 'error'); }
+      };
+      connection.onerror = () => { if (connection === ws) connection.close(); };
+      connection.onclose = () => {
+        if (connection !== ws) return;
+        clearInterval(keepaliveTimer);
+        ws = null;
+        setStatus('Check the bridge and token. Retrying…', 'error');
+        post({ type: 'disconnected' });
+        reconnectTimer = setTimeout(connect, 2000);
+      };
+    }
+
+    document.getElementById('pairing').addEventListener('submit', event => {
+      event.preventDefault();
+      token = document.getElementById('token').value.trim();
+      connect();
+    });
+    window.onmessage = event => {
+      if (event.source !== parent) return;
+      const message = event.data.pluginMessage;
+      if (!message) return;
+      if (message.type === 'pairing') { token = message.token; connect(); }
+      if (message.type === 'context' || message.type === 'result') {
+        if (message.type === 'context') document.getElementById('file').textContent = message.file + ' / ' + message.page;
+        if (message.type === 'context' && message.visible === null) message.visible = document.visibilityState !== 'hidden';
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+      }
+    };
+    document.addEventListener('visibilitychange', () => post({ type: 'visibility', visible: document.visibilityState !== 'hidden' }));
+    window.addEventListener('focus', () => post({ type: 'visibility', visible: true }));
+    post({ type: 'pairing:get' });
+  </script>
+</body>
+</html>
